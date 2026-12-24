@@ -1,0 +1,116 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+model Category {
+  id       Int       @id @default(autoincrement())
+  name     String    @unique
+  position Int       @default(0)
+  products Product[]
+}
+model Product {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique
+  description String
+  price       Decimal  @db.Decimal(10, 2)
+  available   Boolean  @default(true)
+  categoryId  Int
+  image       String?
+  items       OrderItem[]
+  options     ProductOption[]
+  category    Category @relation(fields: [categoryId], references: [id])
+  @@index([categoryId])
+}
+
+enum Role {
+  ADMIN
+  STAFF
+  CUSTOMER
+}
+model User {
+  id           String    @id @default(uuid())
+  email        String    @unique
+  name         String
+  passwordHash String
+  role         Role      @default(CUSTOMER)
+  sessions     Session[]
+  orders       Order[]
+  resets       PasswordReset[]
+  reservations Reservation[]
+  createdAt    DateTime  @default(now())
+}
+model Session {
+  id        String    @id @default(uuid())
+  family    String
+  tokenHash String    @unique
+  usedAt    DateTime?
+  expiresAt DateTime
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([family])
+}
+
+enum OrderStatus {
+  PENDING
+  PREPARING
+  DELIVERING
+  COMPLETED
+  CANCELLED
+}
+model Order {
+  id             String      @id @default(uuid())
+  userId         String
+  user           User        @relation(fields: [userId], references: [id])
+  status         OrderStatus @default(PENDING)
+  total          Decimal     @db.Decimal(10, 2)
+  phone          String
+  address        String
+  idempotencyKey String
+  items          OrderItem[]
+  createdAt      DateTime    @default(now())
+  @@unique([userId, idempotencyKey])
+}
+model OrderItem {
+  id        Int     @id @default(autoincrement())
+  orderId   String
+  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId Int
+  product   Product @relation(fields: [productId], references: [id])
+  quantity  Int
+  options   String  @default("")
+  unitPrice Decimal @db.Decimal(10, 2)
+}
+
+enum OptionType {
+  SIZE
+  EXTRA
+}
+model ProductOption {
+  id         Int        @id @default(autoincrement())
+  productId  Int
+  product    Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
+  type       OptionType
+  name       String
+  priceDelta Decimal    @db.Decimal(10, 2)
+  @@unique([productId, name])
+}
+model Reservation {
+  id     String @id @default(uuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date   String
+  hour   Int
+  guests Int
+  @@unique([userId, date, hour])
+  @@index([date, hour])
+}
+
+model PasswordReset {
+  tokenHash String   @id
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+}

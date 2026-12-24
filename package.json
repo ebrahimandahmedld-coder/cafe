@@ -1,0 +1,1 @@
+{"name":"cafe","private":true,"scripts":{"dev":"pnpm -r --parallel dev","db:setup":"pnpm --filter api db:setup","make-admin":"pnpm --filter api make-admin"}}
